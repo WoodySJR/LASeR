@@ -1,14 +1,26 @@
 # LASeR: Towards Diversified and Generalizable Robot Design with Large Language Models
 
+[![Conference](https://img.shields.io/badge/ICLR-2025-1f6feb.svg)](https://openreview.net/forum?id=7mlvOHL6qJ)
+[![Paper](https://img.shields.io/badge/Paper-OpenReview-8c1b13.svg)](https://openreview.net/forum?id=7mlvOHL6qJ)
+[![Benchmark](https://img.shields.io/badge/Benchmark-EvoGym%20v1.0.0-2ea44f.svg)](https://evolutiongym.github.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Official PyTorch & Evolution Gym implementation of the **ICLR 2025** paper:
 
 > **LASeR: Towards Diversified and Generalizable Robot Design with Large Language Models**  
 > Junru Song, Yang Yang\*, Huan Xiao, Wei Peng, Wen Yao\*, Feifei Wang  
-> *International Conference on Learning Representations (ICLR), 2025*
+> *International Conference on Learning Representations (ICLR), 2025*  
+> [[OpenReview]](https://openreview.net/forum?id=7mlvOHL6qJ) [[PDF]](https://openreview.net/pdf?id=7mlvOHL6qJ) [[Supplementary Analyses]](supplementary%20materials/)
 
 ---
 
 ## Overview
+
+<p align="center">
+  <img src="assets/framework.png" alt="LASeR Framework and DiRect Mechanism" width="96%"/>
+</p>
+
+> **Figure 1:** **(a)** Overview of the bi-level **LASeR** co-design framework combining task-grounded LLM evolutionary search with inner-loop PPO policy learning. **(b)** Workflow of the **Diversity Reflection (DiRect)** mechanism for preventing population homogenization. **(c)** Real reflection trace where DiRect identifies functional substructures and modifies peripheral voxels to expand morphological diversity while improving fitness. *(Voxel color legend: **black** = rigid `1`, **gray** = soft `2`, **orange** = horizontal actuator `3`, **blue** = vertical actuator `4`, **white** = empty `0`.)*
 
 **LASeR** (**L**arge Language Model-**A**ided Evolutionary **Se**arch for **R**obot Design Automation) integrates Large Language Models into a bi-level robot co-design framework:
 
@@ -16,6 +28,67 @@ Official PyTorch & Evolution Gym implementation of the **ICLR 2025** paper:
 2. **Diversity Reflection Mechanism — DiRect (Section 3.3)**: Probabilistically inspects candidate morphologies for voxel-level overlap against previously evaluated designs and instructs the LLM to reflect on critical functional substructures and apply targeted modifications ($\le 3$ voxels) that increase morphological diversity without compromising task performance.
 3. **Inter-Task Knowledge Transfer & Zero-Shot Robot Proposals (Section 3.4)**: Leverages task metadata and prior elite morphologies from a source task (e.g., `Walker-v0`) to elicit inter-task reasoning and propose zero-shot designs for unseen target tasks (e.g., `BridgeWalker-v0`, `UpStepper-v0`, `Jumper-v0`), which can also serve as an informative population initialization.
 4. **Inner-Loop Control Optimization (Section 3.5)**: Evaluates each unique morphology by training an MLP policy with Proximal Policy Optimization (PPO) in Evolution Gym.
+
+---
+
+## Experimental Highlights
+
+### 1. Single-Task Robot Design Optimization & Morphological Diversity
+
+<p align="center">
+  <img src="assets/single_task_curves.png" alt="Maximal fitness curves on single-task optimization" width="100%"/>
+</p>
+
+> **Figure 2:** Maximal fitness curves over $1000$ evaluations across four representative locomotion and manipulation tasks (`Walker-v0`, `Carrier-v0`, `Pusher-v0`, and `Catcher-v0`; mean and standard deviation across 5 independent runs).
+
+**Table 1: Morphological diversity of high-performing designs ($\ge 90\%$ global fitness quantile)** across 5 runs, reported as `mean (std)` where $\text{Diversity} = \bar{d}_{\text{edit}} + 0.1 \times K$ (`N/A` denotes fewer than two high-performing designs discovered across runs):
+
+| Method | `Walker-v0` | `Carrier-v0` | `Pusher-v0` | `Catcher-v0` | Average Rank $\downarrow$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| BO | N/A | 11.88 (2.77) | 13.68 (2.10) | **19.76 (1.10)** | 3.00 |
+| SE | 5.24 (0.26) | 15.26 (1.52) | 7.26 (3.91) | 13.91 (2.27) | 3.25 |
+| RoboGAN | N/A | 10.94 (N/A) | N/A | 18.27 (1.44) | 4.00 |
+| LLM-Tuner | 11.60 (4.35) | 18.26 (6.00) | 14.17 (6.83) | 13.89 (7.32) | 2.50 |
+| **LASeR (Ours)** | **23.09 (5.33)** | **20.87 (4.27)** | **20.91 (8.85)** | 8.07 (2.48) | **2.00** |
+
+<p align="center">
+  <img src="assets/evolved_robots.png" alt="Visualization of evolved high-performing designs on Pusher-v0" width="95%"/>
+</p>
+
+> **Figure 3 (Paper Fig. 16):** Randomly sampled high-performing robot morphologies on `Pusher-v0` across 5 runs, along with the total number of distinct high-performing designs discovered by each method (**LASeR: 203** vs. LLM-Tuner: 169, SE: 55, BO: 17).
+
+---
+
+### 2. Inter-Task Knowledge Transfer & Zero-Shot Robot Proposals
+
+<p align="center">
+  <img src="assets/knowledge_transfer.png" alt="Inter-task knowledge transfer and zero-shot performance" width="96%"/>
+</p>
+
+> **Figure 4 (Paper Fig. 3):** **(a)** Explicit inter-task reasoning transferring locomotion design principles from `Walker-v0` to `BridgeWalker-v0`. **(b)** Zero-shot fitness distributions of 10 LLM-proposed designs on `BridgeWalker-v0` and `UpStepper-v0` against random sampling and direct source elites. **(c-1, c-2)** Initializing evolutionary search with zero-shot transferred designs accelerates early-stage adaptation and improves final convergence.
+
+---
+
+### 3. Ablation Studies on DiRect, Task Metadata & LLM Backbone
+
+<p align="center">
+  <img src="assets/ablation_direct.png" alt="Ablation study on the DiRect mechanism" width="100%"/>
+</p>
+
+> **Figure 5 (Paper Fig. 4):** Ablation study of **DiRect** on maximal fitness curves across all four tasks. DiRect substantially expands morphological diversity without degrading peak task performance.
+
+**Table 2: Ablation of DiRect on morphological diversity** (`mean (std)` across 5 runs):
+
+| Variant | `Walker-v0` | `Carrier-v0` | `Pusher-v0` | `Catcher-v0` |
+| :--- | :---: | :---: | :---: | :---: |
+| **LASeR** | **23.09 (5.33)** | **20.87 (4.27)** | **20.91 (8.85)** | **8.07 (2.48)** |
+| LASeR w/o DiRect | 16.96 (1.38) | 7.28 (1.13) | 10.50 (1.04) | 5.65 (1.11) |
+
+<p align="center">
+  <img src="assets/ablation_prompt_llm.png" alt="Ablation studies on task metadata, temperature, and LLM version" width="100%"/>
+</p>
+
+> **Figure 6 (Paper Fig. 5):** Sensitivity and ablation analyses on `Carrier-v0` for **(a)** task-related metadata prompts, **(b)** LLM sampling temperature ($T \in \{0.7, 1.0, 1.5\}$), and **(c)** LLM backbone (`GPT-4o-mini` vs. `GPT-3.5`).
 
 ---
 
@@ -37,6 +110,7 @@ LASeR/
 ├── ppo/                          # PPO inner-loop policy training & argument configuration (Table 3)
 ├── utils/                        # Population structures, GA mutation & multiprocessing pool
 ├── externals/                    # Bundled lightweight a2c_ppo_acktr RL policy module (MIT License)
+├── assets/                       # Paper framework diagrams & experimental figures
 ├── tests/                        # Unit & end-to-end integration tests
 └── supplementary materials/      # Additional supplementary experimental analyses (Supp1 - Supp12)
 ```
@@ -247,6 +321,7 @@ If you find LASeR useful in your research, please cite our ICLR 2025 paper:
   title     = {{LASeR}: Towards Diversified and Generalizable Robot Design with Large Language Models},
   author    = {Song, Junru and Yang, Yang and Xiao, Huan and Peng, Wei and Yao, Wen and Wang, Feifei},
   booktitle = {The Thirteenth International Conference on Learning Representations (ICLR)},
-  year      = {2025}
+  year      = {2025},
+  url       = {https://openreview.net/forum?id=7mlvOHL6qJ}
 }
 ```
