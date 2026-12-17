@@ -1,0 +1,7 @@
+# Core dependencies for LASeR (on top of Evolution Gym v1.0.0)
+# Install EvoGym v1.0.0 first: https://github.com/EvolutionGym/evogym/archive/refs/tags/1.0.0.zip
+openai>=1.0.0
+numpy>=1.21.0
+torch>=1.10.0
+gym==0.19.0
+stable-baselines3==1.4.0
